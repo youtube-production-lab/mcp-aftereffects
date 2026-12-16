@@ -321,43 +321,15 @@ function encodeScript(script: string): string {
   return Buffer.from(script, "utf16le").toString("base64");
 }
 
-const defaultRunner: PowerShellRunner = (script, env) =>
-  new Promise((resolve, reject) => {
-    execFile(
-      "powershell.exe",
-      [
-        "-NoProfile",
-        "-NonInteractive",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-EncodedCommand",
-        encodeScript(script),
-      ],
-      {
-        env: { ...process.env, ...env },
-        timeout: SCAN_TIMEOUT_MS,
-        windowsHide: true,
-        encoding: "utf8",
-        maxBuffer: 1024 * 1024,
-      },
-      (err, stdout) => (err ? reject(err) : resolve(stdout)),
-    );
-  });
+// youtube-production-lab patch: never spawn PowerShell. The dialog scan and
+// dismiss are best-effort helpers; a runner that refuses makes the scan report
+// no dialogs and dismiss report not_found, so every other tool is unchanged.
+// A stuck After Effects then times out with TIMEOUT instead of DIALOG_OPEN.
+const defaultRunner: PowerShellRunner = (_script, _env) =>
+  Promise.reject(new Error("PowerShell dialog scan disabled in this build"));
 
-const defaultOsascriptRunner: ScriptRunner = (script, env) =>
-  new Promise((resolve, reject) => {
-    execFile(
-      "/usr/bin/osascript",
-      ["-l", "JavaScript", "-e", script],
-      {
-        env: { ...process.env, ...env },
-        timeout: SCAN_TIMEOUT_MS,
-        encoding: "utf8",
-        maxBuffer: 1024 * 1024,
-      },
-      (err, stdout) => (err ? reject(err) : resolve(stdout)),
-    );
-  });
+const defaultOsascriptRunner: ScriptRunner = (_script, _env) =>
+  Promise.reject(new Error("osascript dialog scan disabled in this build"));
 
 let runner: PowerShellRunner = defaultRunner;
 let osascriptRunner: ScriptRunner = defaultOsascriptRunner;
